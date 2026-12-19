@@ -2,14 +2,15 @@
   "name": "storytellingapp",
   "version": "1.0.0",
   "description": "",
-  "main": "index.js",
+  "main": "server/server.js",
   "scripts": {
-    "test": "echo \"Error: no test specified\" && exit 1",
-    "build": "cd client && npm run build",
+    "test": "node --test --test-concurrency=1 test/stories.test.js && npm --prefix client test",
     "start": "node server/server.js",
-    "dev": "nodemon server/server.js"
+    "dev": "node --watch server/server.js",
+    "build": "npm --prefix client run build",
+    "lint": "npm --prefix client run lint"
   },
-  "type":"module",
+  "type": "module",
   "author": "",
   "license": "ISC",
   "dependencies": {

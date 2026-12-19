@@ -1,7 +1,6 @@
 import React from 'react';
 import MenuBox from '../../components/MenuBox';
 import style from './category.module.css';
-import { useContext } from "react";
 
 // Import images
 import foodImg from '../../assets/categories/food.png';
@@ -11,7 +10,6 @@ import HealthFitnessImg from '../../assets/categories/HealthFitness.jpg';
 import educationImg from '../../assets/categories/education.jpg';
 import allImg from '../../assets/categories/all.jpg';
 
-import { MobileViewContext } from '../../context/deviceContext';
 import { useFilter } from '../../context/FilterContext';
 
 // Data for menu items
@@ -27,8 +25,7 @@ const menuItems = [
 
 
 const Category = () => {
-  const { isMobile, display, setDisplay } = useContext(MobileViewContext);
-  const { selectedCategory, setCategory } = useFilter();
+  const { setCategory } = useFilter();
   const handleCategoryChange = (category) => {
     setCategory(category);
   };

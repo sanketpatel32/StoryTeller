@@ -17,7 +17,7 @@ ReactDOM.createRoot(document.getElementById('root')).render(
         <ModalProvider>
           <BrowserRouter>
             <App />
-            <ToastContainer />
+            <ToastContainer position="bottom-center" />
           </BrowserRouter>
         </ModalProvider>
       </FilterProvider>

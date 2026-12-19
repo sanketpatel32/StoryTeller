@@ -6,10 +6,9 @@ const ModalProvider = ({ children }) => {
     const [isRegisterModalOpen, setIsRegisterModalOpen] = useState(false);
     const [isLoginModalOpen, setIsLoginModalOpen] = useState(false);
     const [isAddStoryModalOpen , setIsAddStoryModalOpen] = useState(false);
-    const [isStoryModalOpen, setIsStoryModalOpen] = useState(false);
 
     return (
-        <ModalContext.Provider value={{ isRegisterModalOpen, setIsRegisterModalOpen, isLoginModalOpen, setIsLoginModalOpen, isAddStoryModalOpen, setIsAddStoryModalOpen, isStoryModalOpen, setIsStoryModalOpen }}>
+        <ModalContext.Provider value={{ isRegisterModalOpen, setIsRegisterModalOpen, isLoginModalOpen, setIsLoginModalOpen, isAddStoryModalOpen, setIsAddStoryModalOpen }}>
             {children}
         </ModalContext.Provider>
     );

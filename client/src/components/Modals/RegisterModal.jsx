@@ -1,12 +1,11 @@
-import { useState, useContext, useEffect } from "react";
+import { useState, useContext } from "react";
 import styles from "./Modal.module.css";
 import { RiCloseLine } from "react-icons/ri";
 import axios from "axios";
 import { toast } from 'react-toastify';
 import { UserContext } from "../../context/userContext";
-
 const RegisterModal = ({ setIsOpen }) => {
-    const { userDetails, setUserDetails, isLoggedIn, setIsLoggedIn } = useContext(UserContext);
+    const { setUserDetails } = useContext(UserContext);
     const [warning, setWarning] = useState("");
     const [formData, setFormData] = useState({
         username: '',
@@ -20,36 +19,23 @@ const RegisterModal = ({ setIsOpen }) => {
         });
     };
 
-    const handleSubmit = (e) => {
+    const [saving, setSaving] = useState(false);
+    const handleSubmit = async (e) => {
         e.preventDefault();
-        axios.post('/api/auth/register', formData)
-            .then((res) => {
-                const { token } = res.data;
-                setUserDetails(res.data);
-                setIsOpen(false);
-                toast.success('Registered successful!', {
-                    position: "top-right",
-                    autoClose: 1000,
-                    hideProgressBar: false,
-                    closeOnClick: true,
-                    pauseOnHover: true,
-                    draggable: true,
-                    progress: undefined,
-                });
-                setIsLoggedIn(true);
-                localStorage.setItem('currentUser', JSON.stringify(res.data));
-            })
-            .catch((error) => {
-                if (error.response && error.response.data && error.response.data.error) {
-                    setWarning(error.response.data.error);
-                } else {
-                    setWarning("An error occurred. Please try again later.");
-                    console.log('Error', error.message);
-                }// Config used to make the request
-            })
+        setSaving(true);
+        try {
+            const { data } = await axios.post('/api/auth/register', formData);
+            setUserDetails(data);
+            setIsOpen(false);
+            toast.success('Signed in');
+        } catch (err) {
+            setWarning(err.response?.data?.error || 'Could not reach the server. Please try again.');
+        } finally {
+            setSaving(false);
+        }
     };
-    return (
 
+    return (
         <div className={styles.container}>
             <div className={styles.darkBG} onClick={() => setIsOpen(false)} />
             <div className={styles.centered}>
@@ -92,7 +78,7 @@ const RegisterModal = ({ setIsOpen }) => {
                             <div className={styles.actionsContainer}>
                                 {warning && <p>{warning}</p>}
 
-                                <button className={styles.deleteBtn} type="submit">Register</button>
+                                <button className={styles.deleteBtn} disabled={saving} type="submit">Register</button>
                             </div>
                         </div>
                     </form>
@@ -105,7 +91,3 @@ const RegisterModal = ({ setIsOpen }) => {
 };
 
 export default RegisterModal;
-
-
-
-

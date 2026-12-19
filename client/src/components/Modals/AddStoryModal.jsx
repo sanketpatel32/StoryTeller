@@ -1,4 +1,4 @@
-import { useState, useContext, useEffect } from "react";
+import { useState, useContext } from "react";
 import styles from "./AddStoryModal.module.css";
 import { RiCloseLine } from "react-icons/ri";
 import axios from "axios";
@@ -6,142 +6,53 @@ import { toast } from 'react-toastify';
 import { ModalContext } from "../../context/ModalContext";
 import SlideForm from "./AddStoryModalComponents/SlideForm";
 import { UserContext } from "../../context/userContext";
-const AddStoryModal = ({ setIsOpen }) => {
+
+const blankSlide = { heading: "", description: "", imageUrl: "", category: "" };
+
+const AddStoryModal = () => {
     const { setIsAddStoryModalOpen } = useContext(ModalContext);
-    const { userDetails }  = useContext(UserContext);
+    const { refreshStories } = useContext(UserContext);
     const [error, setError] = useState("");
-    //---------------------------------------------
-    const initialSlide = {
-        heading: "",
-        description: "",
-        imageUrl: "",
-        category: "",
-    };
-    //---------------------------------------------
-    const [slides, setSlides] = useState([
-        initialSlide,
-        initialSlide,
-        initialSlide,
-    ]);
-    //---------------------------------------------
+    const [saving, setSaving] = useState(false);
+    const [slides, setSlides] = useState([blankSlide, blankSlide, blankSlide]);
     const [currentSlide, setCurrentSlide] = useState(0);
-    //-----------------------------------------------
-    useEffect(() => {
-        setCurrentSlide(currentSlide);
-        console.log("currentSlide", currentSlide);
-    }, [currentSlide]);
-    // ----  ----------------
-    const handleValidate = (name, value) => {
-        if (name === "category" && value === "") {
-            setError("Please select a category");
-        } else if (name === "imageUrl" && value == "") {
-            setError("Please add an image url");
-        } else if (name === "description" && value == "") {
-            setError("Please add a description");
-        } else if (name === "heading" && value == "") {
-            setError("Please add a heading");
-        } else {
-            setError("");
-        }
+
+    const handleChange = (event, index) => {
+        const { name, value } = event.target;
+        setSlides(slides.map((slide, i) => i === index ? { ...slide, [name]: value } : slide));
+        setError("");
     };
 
-    //-===========================================================================
-    const addSlide = () => {
-        if (slides.length < 6) {
-            setSlides((prevSlides) => [...prevSlides, {}]);
-            setCurrentSlide(slides.length);
-        }
-    };
-    //-===========================================================================
-    const handleChange = (e, index) => {
-        const { name, value } = e.target;
-        handleValidate(name, value);
-        setSlides((prevSlides) =>
-            prevSlides.map((slide, i) =>
-                i === index ? { ...slide, [name]: value } : slide
-            )
-        );
-    }
-    // ----------------------------------------------------------------
-    const handleRemoveSlide = (index) => {
-        if (slides && slides.length > 3) {
-            setSlides((prevSlides) => prevSlides.filter((_, i) => i !== index));
-            handlePrevClick();
-        }
-    };
-    //- - - - - - - - - - - -           
     const handleAddSlide = () => {
-        if (slides.length < 6) {
-            setSlides((prevSlides) => [...prevSlides, {}]);
-            setCurrentSlide(slides.length);
-        }
+        setSlides([...slides, blankSlide]);
+        setCurrentSlide(slides.length);
     };
-    const handlePrevClick = () => {
 
-        setCurrentSlide(currentSlide > 0 ? currentSlide - 1 : 0);
+    const removeSlide = (event, index) => {
+        event.stopPropagation();
+        setSlides(slides.filter((_, i) => i !== index));
+        setCurrentSlide(Math.max(0, currentSlide - Number(index <= currentSlide)));
+    };
 
-    };
-    const handleNextClick = () => {
-        setCurrentSlide(
-            currentSlide < slides.length - 1 ? currentSlide + 1 : slides.length - 1
-        );
-    };
-    //---------------------------------------
     const handleSubmit = async () => {
-
+        const missing = slides.findIndex(slide => Object.values(slide).some(value => !value.trim()));
+        if (missing >= 0) {
+            setCurrentSlide(missing);
+            setError(`Complete all fields on slide ${missing + 1}.`);
+            return;
+        }
+        setSaving(true);
         try {
-            const isValid = slides.some((slide, index) => {
-                if (
-                    Object.keys(slide).length === 0 ||
-                    slide.heading?.trim() === "" ||
-                    slide.description?.trim() === "" ||
-                    slide.imageUrl?.trim() === "" ||
-                    slide.category?.trim() === ""
-                ) {
-                    setError(slide, index);
-                }
-                return (
-                    Object.keys(slide).length === 0 ||
-                    slide.heading?.trim() === "" ||
-                    slide.description?.trim() === "" ||
-                    slide.imageUrl?.trim() === "" ||
-                    slide.category?.trim() === ""
-                );
-            });
-
-            if (isValid) {
-                setError("Please fill out all fields");
-                return;
-            }
-
-            if (slides.length < 3) {
-                setError("Please add at least 3 slides");
-                return;
-            } else if (slides.length > 6) {
-                setError("Please remove slides");
-                return;
-            }
-
-            const response = await axios
-                .post(`/api/story/create`, {
-                    slides,
-                    addedBy: userDetails._id,
-                })
-                .then((response) => {
-                    // setLoading(false);
-                    if (response.data.success) {
-                        toast.success("Story created successfully", {
-                            position: "top-center",
-                        });
-                    }
-                    setIsAddStoryModalOpen(false);
-                });
+            await axios.post('/api/story/create', { slides });
+            refreshStories();
+            toast.success("Story created successfully");
+            setIsAddStoryModalOpen(false);
         } catch (error) {
-            console.log(error);
-            toast.error("Error creating story", { position: "top-center" });
+            setError(error.response?.data?.error || "Could not post your story. Please try again.");
+        } finally {
+            setSaving(false);
         }
     };
-
 
     return (
 
@@ -157,13 +68,13 @@ const AddStoryModal = ({ setIsOpen }) => {
                     <div className={styles.slides}>
                         {slides.map((slide, index) => (
                             <div
-                                className={styles.slide_box}
+                                key={index} className={styles.slide_box}
                                 onClick={() => setCurrentSlide(index)}
                                 style={{
                                     border: currentSlide === index ? "2px solid #73ABFF" : "none",
                                 }}
                             >
-                                {<button className={styles.close_button}>X</button>}
+                                {slides.length > 3 && <button aria-label={"Remove slide " + (index + 1)} className={styles.close_button} onClick={event => removeSlide(event, index)}>X</button>}
                                 slide {index + 1}
                             </div>
                         ))}
@@ -177,31 +88,16 @@ const AddStoryModal = ({ setIsOpen }) => {
                         </div>}
                     </div>
 
-                    <div>
-                        {slides.map((slide, slideIndex) => (
-                            <>
-                                {slideIndex === currentSlide && (
-
-                                    <SlideForm
-                                        key={slideIndex}
-                                        slide={slide}
-                                        slideIndex={slideIndex}
-                                        handleChange={(e) => handleChange(e, slideIndex)}
-                                        handleRemoveSlide={() => handleRemoveSlide(slideIndex)}
-                                    />
-
-                                )}
-                            </>
-                        ))}
-                    </div>
+                    <SlideForm slide={slides[currentSlide]} slideIndex={currentSlide} handleChange={handleChange} />
+                    {error && <p role="alert">{error}</p>}
                     <div className={styles.modalActions}>
                         <div className={styles.actionsContainer}>
                             <div>
 
-                                <button className={`${styles.deleteBtn} ${styles.green}`} type="submit" onClick={() => handlePrevClick()}>Previous</button>
-                                <button className={`${styles.deleteBtn} ${styles.blue}`} type="submit" onClick={() => handleNextClick()}>Next</button>
+                                <button className={`${styles.deleteBtn} ${styles.green}`} disabled={currentSlide === 0} onClick={() => setCurrentSlide(currentSlide - 1)}>Previous</button>
+                                <button className={`${styles.deleteBtn} ${styles.blue}`} disabled={currentSlide === slides.length - 1} onClick={() => setCurrentSlide(currentSlide + 1)}>Next</button>
                             </div>
-                            <button className={`${styles.deleteBtn} ${styles.pink}`} type="submit" onClick={() => handleSubmit()} >Post</button>
+                            <button className={`${styles.deleteBtn} ${styles.pink}`} disabled={saving} onClick={handleSubmit} >Post</button>
                         </div>
                     </div>
 
@@ -213,7 +109,3 @@ const AddStoryModal = ({ setIsOpen }) => {
 };
 
 export default AddStoryModal;
-
-
-
-

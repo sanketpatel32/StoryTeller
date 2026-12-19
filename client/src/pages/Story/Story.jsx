@@ -3,7 +3,6 @@ import {  useContext } from 'react';
 import { useFilter } from '../../context/FilterContext';
 
 import StoryFeed from '../../components/Story/StoryFeed';
-import UserFeed from '../../components/Story/UserFeed';
 import { UserContext } from '../../context/userContext';
 const StoryBox = () => {
   const { selectedCategory } = useFilter();
@@ -21,13 +20,13 @@ const StoryBox = () => {
       <StoryFeed key={index} category={item} />
     ));
   } else {
-    storyFeeds = <StoryFeed category={selectedCategory} />;
+    storyFeeds = <StoryFeed key={selectedCategory} category={selectedCategory} />;
   }
 
 
   return (
     <div>
-      {isLoggedIn && selectedCategory === "All" ? <UserFeed /> : <></>}
+      {isLoggedIn && selectedCategory === "All" ? <StoryFeed /> : <></>}
       {storyFeeds}
     </div>
   )

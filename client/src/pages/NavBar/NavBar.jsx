@@ -12,8 +12,7 @@ import { toast } from 'react-toastify';
 import axios from 'axios';
 
 const NavBar = () => {
-    let profilePic = 'https://avatar.iran.liara.run/username?username=randomUser';
-    const { userDetails, setUserDetails, isLoggedIn, setIsLoggedIn } = useContext(UserContext);
+    const { userDetails, setUserDetails, isLoggedIn } = useContext(UserContext);
     const { isRegisterModalOpen, setIsRegisterModalOpen, isLoginModalOpen, setIsLoginModalOpen, isAddStoryModalOpen, setIsAddStoryModalOpen } = useContext(ModalContext);
 
     const navigate = useNavigate();
@@ -22,42 +21,23 @@ const NavBar = () => {
 
         setlogoutDiv(!logoutDiv);
     }
-    const logoutClickHandler = () => {
-        axios.post('api/auth/logout')
-            .then((res) => {
-                setlogoutDiv(!logoutDiv);
-                toast.success('Logout successful!', {
-                    position: "top-right",
-                    autoClose: 1000, // Close the toast after 3000 milliseconds (3 seconds)
-                    hideProgressBar: false,
-                    closeOnClick: true,
-                    pauseOnHover: true,
-                    draggable: true,
-                    progress: undefined,
-                });
-                setIsLoggedIn(false);
-                localStorage.removeItem('currentUser');
-                setUserDetails(null);
-            })
-            .catch((err) => {
-                console.log(err);
-            })
-            .finally(() => {
-                setlogoutDiv(!logoutDiv)
-                console.log(userDetails)
-            });
-    }
-
-    try {
-        profilePic = userDetails.profilePic;
-    } catch (error) {
-        console.log(error);
-    }
+    const logoutClickHandler = async () => {
+        try {
+            await axios.post('/api/auth/logout');
+            setlogoutDiv(false);
+            setUserDetails(null);
+            setIsAddStoryModalOpen(false);
+            navigate('/');
+            toast.success('Signed out');
+        } catch {
+            toast.error('Could not sign out. Please try again.');
+        }
+    };
 
     return (
         <div className={style.container}>
             <div className={style.title} onClick={() => navigate('/')}>
-                SwipTroy {isLoggedIn}
+                SwipTroy
             </div>
             <div className={style.rightSide}>
                 {isLoggedIn ? (
@@ -66,10 +46,10 @@ const NavBar = () => {
                             <CiBookmark /> Bookmarks
                         </div>
                         <div className={`${style.button} ${style.pink}`} onClick={() => setIsAddStoryModalOpen(true)}>Add Story</div>
-                        {isAddStoryModalOpen && <AddStoryModal setIsOpen={true} />}
-                        <img src={profilePic} className={style.profilePic} alt="Profile" />
+                        {isAddStoryModalOpen && <AddStoryModal />}
+                        <img src={userDetails.profilePic} className={style.profilePic} alt="Profile" />
                         <div className={style.sideMenuBarIcon}>
-                            <img src={sideMenuBarIcon} onClick={logoutDivClickHandler} />
+                            <img src={sideMenuBarIcon} alt="Account menu" onClick={logoutDivClickHandler} />
                         </div>
                         {
                             logoutDiv ? <div className={style.dropdown}>

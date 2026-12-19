@@ -4,8 +4,8 @@ import style from './App.module.css';
 import Home from './pages/MainPage/Home';
 import { Route, Routes } from "react-router-dom"
 import BookMark from './pages/BookMark/BookMark';
-import AddStories from './pages/AddStories/AddStories';
-import Story from './pages/Story/Story';
+import SharedStory from './pages/Story/SharedStory';
+
 function App() {
 
   return (
@@ -15,10 +15,9 @@ function App() {
         <Routes>
           <Route path='/' element={<Home />} />
           <Route path='/bookmark' element={<BookMark />} />
-          <Route path='/addStory' element={<AddStories />} />
+          <Route path='/story/:id' element={<SharedStory />} />
         </Routes>
       </div>
-
     </div>
   )
 }

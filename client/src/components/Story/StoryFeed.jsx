@@ -1,59 +1,50 @@
-import React, { useEffect, useState } from 'react';
+import { useContext, useEffect, useState } from 'react';
+import axios from 'axios';
+import { UserContext } from '../../context/userContext';
+import StoryComponent from './StoryComponent';
 import style from './StoryFeed.module.css';
-import StoryComponent from '../../components/Story/StoryComponent';
-import { useFilter } from '../../context/FilterContext';
-import sample from '../../assets/sample.png';
-import axios from "axios";
 
-// 
-const StoryFeed = ({ category }) => {
-    const [showAll, setShowAll] = useState(false);
-    const [stories, setStories] = useState([]);
+export default function StoryFeed({ category, bookmarks = false }) {
+    const { userDetails, revision } = useContext(UserContext);
     const [page, setPage] = useState(1);
+    const [stories, setStories] = useState([]);
+    const [status, setStatus] = useState('loading');
+    const userId = category ? undefined : userDetails?._id;
 
     useEffect(() => {
-        const fetchStories = async () => {
-            try {
-                if (showAll) {
-                    setPage(10);
-                }
-                const { data } = await axios.get(`/api/story/getAll?category=${category}&page=${page}`);
-                setStories(data.stories);
-            } catch (error) {
-                console.error("Error fetching stories:", error);
-            }
-        };
-        fetchStories();
-    }, [category, page, showAll]);
+        if (!category && !userId) return;
+        const controller = new AbortController();
+        const { signal } = controller;
+        setStatus('loading');
+        const url = bookmarks ? '/api/story/mybookmark' : '/api/story/getAll';
+        axios.get(url, { signal, params: bookmarks ? {} : { category, userId, page } })
+            .then(({ data }) => {
+                if (signal.aborted) return;
+                setStories(bookmarks ? data.bookmarks : data.stories);
+                setStatus('ready');
+            })
+            .catch(() => { if (!signal.aborted) setStatus('error'); });
+        return () => controller.abort();
+    }, [category, userId, page, bookmarks, revision]);
 
-    const seeMoreClickHandler = () => {
-        setShowAll(!showAll);
-    }
-
+    if (!category && !userId) return <p>Sign in to view your stories and bookmarks.</p>;
+    const title = category ? 'Top Stories About ' + category : bookmarks ? 'Your Bookmarks' : 'Your Stories';
     return (
         <div className={style.container}>
-            <h1>Top Stories About {category}</h1>
-            <div className={style.feed}>
-                {stories.length === 0 ? <div className={style.empty}>No stories Available</div> :
-                    <div className={style.story_container}>
-                        {
-                            stories.map((story, index) => (
-                                <StoryComponent
-                                    key={index}
-                                    story={story}
-                                />
-                            ))
-                        }
-                    </div>
-                }
-
-            </div>{stories.length === 0 ? null : <div className={`${style.button} ${style.pink}`} onClick={seeMoreClickHandler}>
-                {showAll ? "See Less" : "See More"}
-            </div>}
-
+            <h1>{title}</h1>
+            {status === 'loading' && <p role="status">Loading stories...</p>}
+            {status === 'error' && <p role="alert">Could not load stories. Try reloading the page.</p>}
+            {status === 'ready' && <>
+                <div className={style.feed}>
+                    {stories.length === 0 ? <div className={style.empty}>No stories available</div> :
+                        <div className={style.story_container}>
+                            {stories.map(story => <StoryComponent key={story._id} story={story} />)}
+                        </div>}
+                </div>
+                {!bookmarks && stories.length === page * 4 && page < 25 &&
+                    <button className={`${style.button} ${style.pink}`} onClick={() => setPage(page + 1)}>See More</button>}
+                {page > 1 && <button className={`${style.button} ${style.pink}`} onClick={() => setPage(1)}>See Less</button>}
+            </>}
         </div>
-
     );
-};
-
-export default StoryFeed;
+}

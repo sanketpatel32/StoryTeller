@@ -1,144 +1,60 @@
 import { useState, useEffect, useContext } from 'react';
 import styles from "./StoryModal.module.css";
-import { ToastContainer, toast } from "react-toastify";
-import "react-toastify/dist/ReactToastify.css";
-import { useParams, useNavigate } from "react-router-dom";
+import { toast } from "react-toastify";
+import { RiCloseLine, RiSendPlaneLine, RiArrowLeftSLine, RiArrowRightSLine, RiBookmarkFill } from 'react-icons/ri';
 import { UserContext } from '../../context/userContext';
 import { ModalContext } from '../../context/ModalContext';
-import axios from 'axios'
-import LoginModal from './LoginModal';
-const StoryModal = ({ setIsOpen, story }) => {
+import axios from 'axios';
 
-    // const [story, setStory] = useState(storyy);
-    const { userDetails, setUserDetails, isLoggedIn, } = useContext(UserContext);
-    const {isLoginModalOpen, setIsLoginModalOpen, } = useContext(ModalContext);
-    const { setIsStoryModalOpen } = useContext(ModalContext);
+const StoryModal = ({ closeModal, story }) => {
+    const { userDetails, setUserDetails, refreshStories } = useContext(UserContext);
+    const { setIsLoginModalOpen } = useContext(ModalContext);
     const [currentslide, setCurrentSlide] = useState(0);
-    const [storyLiked, setStoryLiked] = useState(false);
-    const [storyBookmarked, setStoryBookmarked] = useState(false);
+    const storyLiked = userDetails?.likes.includes(story._id);
+    const storyBookmarked = userDetails?.bookmarks.includes(story._id);
+    const [count, setCount] = useState(story.totalLikes);
 
-    const navigate = useNavigate();
-    const updateUserDetails = () => {
+    const reactToStory = async (action, field) => {
+        if (!userDetails) {
+            closeModal();
+            setIsLoginModalOpen(true);
+            return;
+        }
+        if (userDetails[field].includes(story._id)) return;
         try {
-
-            axios.get(`api/auth/load/${userDetails.username}`)
-                .then((res) => {
-                    setUserDetails(res.data);
-                    localStorage.setItem('currentUser', JSON.stringify(res.data));
-                })
-                .catch((err) => {
-                    console.log(err);
-                })
-                .finally(() => {
-                    console.log("Change Applied Successfully")
-                });
+            const { data } = await axios.put('/api/story/' + action + '/' + story._id);
+            setCount(data.story.totalLikes);
+            setUserDetails(current => {
+                if (current?._id !== userDetails._id || current[field].includes(story._id)) return current;
+                return { ...current, [field]: [...current[field], story._id] };
+            });
         } catch {
-            console.log("Nahi hora change")
+            toast.error('Could not save your ' + action + '. Please try again.');
         }
-    }
+    };
 
-    useEffect(() => {
+    const finish = () => {
+        if (count !== story.totalLikes) refreshStories();
+        closeModal();
+    };
+
+    const copyLink = async () => {
         try {
-            setStoryLiked(userDetails.likes.includes(story._id));
-            setStoryBookmarked(userDetails.bookmarks.includes(story._id));
-        } catch (error) {
-            console.log(error);
+            await navigator.clipboard.writeText(window.location.origin + '/story/' + story._id);
+            toast.success('Link copied');
+        } catch {
+            toast.error('Could not copy the story link.');
         }
-    }, [userDetails, story._id]);
-
-    const previousSlide = () => {
-        setCurrentSlide((currentslide) => {
-            if (currentslide > 0) {
-                return currentslide - 1;
-            }
-            return currentslide;
-        });
     };
 
-    const nextSlide = () => {
-        setCurrentSlide((currentslide) => {
-            if (story && story.slides && currentslide < story.slides.length - 1) {
-                return currentslide + 1;
-            } else {
-                toast.error("No more slides available");
-            }
-            return currentslide;
-        });
-    };
-
+    const previousSlide = () => setCurrentSlide(index => Math.max(0, index - 1));
+    const nextSlide = () => setCurrentSlide(index => Math.min(index + 1, story.slides.length - 1));
 
     useEffect(() => {
-        const timer = setInterval(() => {
-            if (story && story.slides && currentslide < story.slides.length - 1) {
-                nextSlide();
-            } else {
-                clearInterval(timer);
-            }
-        }, 10000);
-
-        return () => clearInterval(timer);
+        if (currentslide >= story.slides.length - 1) return;
+        const timer = setTimeout(() => setCurrentSlide(index => index + 1), 10000);
+        return () => clearTimeout(timer);
     }, [story, currentslide]);
-
-    const handleBookmark = async () => {
-        if (!isLoggedIn) {
-            toast.error("Login Please !!");
-            setIsStoryModalOpen(false);
-            setIsLoginModalOpen(true);
-            { isLoginModalOpen && <LoginModal setIsOpen={setIsLoginModalOpen} /> }
-        } else {
-            setStoryBookmarked(true);
-            try {
-                axios.put(`/api/story/bookmark/${story._id}`, { userId: userDetails._id })
-                    .then((res) => {
-                        console.log("Successfully bookmark the story");
-                        console.log(res);
-                        updateUserDetails();
-                    })
-                    .catch((err) => {
-                        console.log("Story ki gand mar food");
-                        console.log(err);
-                    })
-                    .finally(console.log("At least we tried"));
-            } catch (error) {
-                console.log("Story Like hi nahi hori")
-                console.log(error);
-            }
-        }
-    };
-
-    const closeModal = () => {
-        setIsStoryModalOpen(false);
-        // navigate(-1);
-    };
-
-    const handleLike = async () => {
-        if (!isLoggedIn) {
-            toast.error("Login Please !!");
-            setIsStoryModalOpen(false);
-            setIsLoginModalOpen(true);
-            { isLoginModalOpen && <LoginModal setIsOpen={setIsLoginModalOpen} /> }
-        } else {
-            setStoryLiked(true);
-            try {
-                await axios.put(`/api/story/like/${story._id}`, { userId: userDetails._id })
-                    .then((res) => {
-                        console.log("Successfully Liked the story");
-                        console.log(res);
-                        updateUserDetails();
-                    })
-                    .catch((err) => {
-                        console.log("Story ki gand mar food");
-                        console.log(err);
-                    })
-                    .finally(console.log("At least we tried"));
-            } catch (error) {
-                console.log("Story Like hi nahi hori")
-                console.log(error);
-            }
-        }
-    };
-
-
 
     return (
         <div className={styles.background}>
@@ -167,46 +83,19 @@ const StoryModal = ({ setIsOpen, story }) => {
                             )
                         )}
                     </div>
-                    {/* ////// ------------------------- CLose Button Container  ------------------------//////////// */}
-                    {/* ////// ------------------------- CLose Button Container  ------------------------//////////// */}
-                    <div className={styles.ButtonContainer}>
-                        <button className={styles.slideCloseBtn} onClick={closeModal}>
-                            <i class="fa-solid fa-x"></i>
-                        </button>
 
-                        <button
-                            className={styles.slideCloseBtn}
-                            onClick={() => {
-                                toast.success("🦄 Link Copied !", {
-                                    position: "top-center",
-                                    autoClose: 5000,
-                                    hideProgressBar: false,
-                                    closeOnClick: true,
-                                    pauseOnHover: true,
-                                    draggable: true,
-                                    progress: undefined,
-                                    theme: "light",
-                                });
-                            }}
-                        >
-                            <i class="fa-regular fa-paper-plane"></i>
-                        </button>
+
+                    <div className={styles.ButtonContainer}>
+                        <button className={styles.slideCloseBtn} aria-label="Close story" onClick={finish}><RiCloseLine /></button>
+                        <button className={styles.slideCloseBtn} aria-label="Copy link" onClick={copyLink}><RiSendPlaneLine /></button>
                     </div>
 
-
-
-                    {/* ////// ------------------------- Left-Right Button Container  ------------------------//////////// */}
 
                     <div>
-                        <button className={styles.leftSlide} onClick={previousSlide}>
-                            <i class="fa-solid fa-chevron-left"></i>
-                        </button>
-                        <button className={styles.rightSlide} onClick={nextSlide}>
-                            <i class="fa-solid fa-chevron-right"></i>
-                        </button>
+                        <button className={styles.leftSlide} aria-label="Previous slide" onClick={previousSlide}><RiArrowLeftSLine /></button>
+                        <button className={styles.rightSlide} aria-label="Next slide" onClick={nextSlide}><RiArrowRightSLine /></button>
                     </div>
 
-                    {/* ////// ------------------------- Heading, Like , Bookmark Container  ------------------------//////////// */}
 
                     <div className={styles.detailsContainer}>
                         <h1 className={styles.align}>
@@ -218,28 +107,9 @@ const StoryModal = ({ setIsOpen, story }) => {
 
 
                         <div className={styles.ButtonContainerBookmark}>
-                            {/* ////// ------------------------- BookMark Button Container  ------------------------//////////// */}
-                            {storyBookmarked ? (
-                                <button
-                                    className={`${styles.slideBookmarkBtn} ${styles.bookmarkedBtn}`}
-                                    onClick={handleBookmark}
-                                >
-                                    <i class="fa-solid fa-bookmark"></i>
-                                </button>
-                            ) : (
-                                <button
-                                    className={styles.slideBookmarkBtn}
-                                    onClick={handleBookmark}
-                                >
-                                    <i class="fa-solid fa-bookmark"></i>
-                                </button>
-                            )}
 
-                            {/* ////// ------------------------- Like Button Container  ------------------------//////////// */}
-
-
-                            <button className={styles.slideBookmarkBtn} onClick={handleLike}>
-                                {/* {storyLiked ? <i class="fa fa-heart" aria-hidden="true"></i> : <i class="fa-solid fa-heart"></i> } */}
+                            <button aria-label="Bookmark" aria-pressed={!!storyBookmarked} className={[styles.slideBookmarkBtn, storyBookmarked && styles.bookmarkedBtn].filter(Boolean).join(" ")} onClick={() => reactToStory("bookmark", "bookmarks")}><RiBookmarkFill /></button>
+                            <button aria-label="Like" aria-pressed={!!storyLiked} className={styles.slideBookmarkBtn} onClick={() => reactToStory("like", "likes")}>
                                 <svg
                                     xmlns="http://www.w3.org/2000/svg"
                                     viewBox="0 0 24 24"
@@ -253,9 +123,7 @@ const StoryModal = ({ setIsOpen, story }) => {
 
                                 </svg>
 
-                                <span className={styles.likeNumber}>
-
-                                </span>
+                                <span className={styles.likeNumber}>{count}</span>
                             </button>
 
                         </div>
@@ -263,18 +131,7 @@ const StoryModal = ({ setIsOpen, story }) => {
                 </div>
             )}
 
-            <ToastContainer
-                position="top-center"
-                autoClose={3000}
-                hideProgressBar={false}
-                newestOnTop={false}
-                closeOnClick
-                rtl={false}
-                pauseOnFocusLoss
-                draggable
-                pauseOnHover
-                theme="light"
-            />
+
         </div>
     );
 

@@ -1,18 +1,10 @@
 import { defineConfig } from 'vite'
 import react from '@vitejs/plugin-react'
 
-// https://vitejs.dev/config/
+const proxy = { '/api': process.env.API_TARGET || 'http://127.0.0.1:8000' }
+
 export default defineConfig({
   plugins: [react()],
-  server: {
-    port: 3000,
-    proxy: {
-      "/api": {
-        target: "https://storyteller-et2y.onrender.com",
-        changeOrigin: true,
-        secure: false,
-      },
-    },
-    
-  },
+  server: { port: 3000, proxy },
+  preview: { proxy },
 })
